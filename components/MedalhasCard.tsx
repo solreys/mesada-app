@@ -56,7 +56,7 @@ export default function MedalhasCard({ criancaId, nome, emJogo }: Props) {
             return { ...x, icone: meta?.item_id ? itens.get(meta.item_id)?.icone ?? null : null };
           })
       );
-      const calc = calcularConquistas(l, itens, (f.data ?? []) as Fechamento[], resultados, valorMesada());
+      const calc = calcularConquistas(l, itens, (f.data ?? []) as Fechamento[], resultados, (m) => valorMesada(m));
       setConquistas(calc.conquistas);
       setSemana(calc.semanaAtual);
       setCarregado(true);

@@ -154,7 +154,7 @@ export default function DashboardPage() {
     porDia.set(dia, (porDia.get(dia) ?? 0) + Number(l.valor));
   });
   const [ano, m] = mes.split('-');
-  const pontosGrafico = [{ data: `01/${m}`, saldo: valorMesada() }];
+  const pontosGrafico = [{ data: `01/${m}`, saldo: valorMesada(mes) }];
   porDia.forEach((valor, dia) => {
     const ultimo = pontosGrafico[pontosGrafico.length - 1];
     const saldo = Number((ultimo.saldo + valor).toFixed(2));
@@ -219,7 +219,7 @@ export default function DashboardPage() {
               <SaldoCard
                 nome={c.nome}
                 rotuloMes={ehMesAtual ? 'Mesada do mês' : `Resultado de ${nomeMes(mes).split(' ')[0].toLowerCase()}`}
-                saldoMes={f ? Number(f.saldo_final) : valorMesada() + somaMes(c.id)}
+                saldoMes={f ? Number(f.saldo_final) : valorMesada(mes) + somaMes(c.id)}
                 rotuloPoupanca={f ? 'Poupança no fechamento' : 'Poupança hoje (rende CDI)'}
                 saldoPoupanca={Number(f ? f.poupanca_depois : saldos[c.id]?.saldo_poupanca ?? 0)}
                 rodape={
@@ -243,7 +243,7 @@ export default function DashboardPage() {
         titulo={`Ranking — ${nomeMes(mes)}`}
         itens={ranking.map((r) => ({
           nome: r.nome,
-          resultado: valorMesada() + Number(r.movimento),
+          resultado: valorMesada(mes) + Number(r.movimento),
           movimento: Number(r.movimento),
           cor: corCrianca(r.nome),
         }))}
@@ -298,10 +298,10 @@ export default function DashboardPage() {
           <GraficoEvolucao
             pontos={pontosGrafico}
             cor={corCrianca(criancaAtual.nome)}
-            referencia={valorMesada()}
+            referencia={valorMesada(mes)}
           />
           <p className="mt-1 text-xs text-slate-500">
-            Começa em {formatarReal(valorMesada())} no dia 1º/{m}/{ano}. Não inclui poupança.
+            Começa em {formatarReal(valorMesada(mes))} no dia 1º/{m}/{ano}. Não inclui poupança.
           </p>
         </section>
       )}

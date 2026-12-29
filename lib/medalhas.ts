@@ -40,7 +40,7 @@ export function calcularConquistas(
   itens: Map<string, ItemRegra>,
   fechamentos: Fechamento[],
   resultados: MetaResultado[],
-  valorMesada: number,
+  valorMesada: (mes: string) => number,
   hoje = new Date()
 ): { conquistas: Conquista[]; semanaAtual: { limpos: number; dias: number } } {
   const conquistas: Conquista[] = [];
@@ -106,8 +106,8 @@ export function calcularConquistas(
     const f = fechamentos.find((x) => x.mes_referencia.slice(0, 7) === m);
     const resultado = f
       ? Number(f.saldo_final)
-      : valorMesada + lancs.filter((l) => mesDe(l.criado_em) === m).reduce((a, l) => a + Number(l.valor), 0);
-    return resultado >= valorMesada;
+      : valorMesada(m) + lancs.filter((l) => mesDe(l.criado_em) === m).reduce((a, l) => a + Number(l.valor), 0);
+    return resultado >= valorMesada(m);
   });
   conquistas.push({
     id: 'azul',
