@@ -58,6 +58,10 @@ export default function AjudaPage() {
               registro.
             </p>
             <p>
+              <strong>Os dois:</strong> no Lançar, o botão roxo “Os dois” lança o mesmo item para os filhos de uma vez (o
+              Desfazer desfaz para todos).
+            </p>
+            <p>
               <strong>Crianças:</strong> o que elas marcam fica pendente e aparece no topo do Painel. ✓ aceita, ✕ retira.
             </p>
           </Bloco>
@@ -90,6 +94,14 @@ export default function AjudaPage() {
           </Bloco>
         </>
       )}
+
+      <Bloco titulo="🏅 Medalhas">
+        <p>
+          Cada meta cumprida no fechamento vira uma medalha. Além disso, o app dá conquistas automáticas: 🗓️ semana limpa (seg a
+          dom sem punição), 🧘 mês de autocontrole, ⭐ mês no azul (mesada inteira ou mais) e 🔥 3 meses seguidos cumprindo as
+          metas. Tudo aparece no Painel, em “Medalhas”.
+        </p>
+      </Bloco>
 
       <Bloco titulo="📊 Histórico e Análise">
         <p>

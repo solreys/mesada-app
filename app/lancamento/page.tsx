@@ -33,6 +33,9 @@ function ocorridoEm(q: Quando): string {
   return d.toISOString();
 }
 
+// Valor especial de criancaId: lançar o mesmo item para todas as crianças (só responsáveis).
+const TODOS = '__todos__';
+
 function inicioDoDia(): string {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -127,43 +130,53 @@ export default function LancamentoPage() {
     observacao?: string | null;
   }) {
     if (!perfil || !criancaId) return false;
-    const crianca = criancas.find((c) => c.id === criancaId);
     const pendente = perfil.papel === 'crianca';
+    // "Os dois": o mesmo lançamento para cada criança (só responsável chega aqui com TODOS).
+    const alvos = criancaId === TODOS && !pendente ? criancas.map((c) => c.id) : [criancaId];
+    const nomesAlvo = alvos.map((id) => criancas.find((c) => c.id === id)?.nome ?? '').join(' e ');
     const supabase = supabaseBrowser();
     const ocorrido = ocorridoEm(quando);
-    const { error } = await inserirLancamento(supabase, {
-      ocorrido_em: ocorrido,
-      crianca_id: criancaId,
-      lancado_por: perfil.id,
-      status: pendente ? 'pendente' : 'aprovado',
-      observacao: dados.observacao || null,
-      item_id: dados.item_id,
-      descricao: dados.descricao,
-      valor: dados.valor,
-    });
+    let error: unknown = null;
+    for (const alvo of alvos) {
+      const r = await inserirLancamento(supabase, {
+        ocorrido_em: ocorrido,
+        crianca_id: alvo,
+        lancado_por: perfil.id,
+        status: pendente ? 'pendente' : 'aprovado',
+        observacao: dados.observacao || null,
+        item_id: dados.item_id,
+        descricao: dados.descricao,
+        valor: dados.valor,
+      });
+      if (r.error) error = r.error;
+    }
     if (error) {
       mostrarAviso({ texto: 'Não foi possível lançar. Confira a conexão e o login.', erro: true });
       return false;
     }
     carregarMovimento();
     const quandoTexto = quando === 'agora' ? '' : ` (${QUANDO.find((q) => q.id === quando)?.rotulo.toLowerCase()})`;
-    const resumo = `${formatarReal(dados.valor)} · ${dados.descricao} → ${crianca?.nome ?? ''}${quandoTexto}`;
+    const resumo = `${formatarReal(dados.valor)} · ${dados.descricao} → ${nomesAlvo}${quandoTexto}`;
     mostrarAviso({
       texto: pendente ? `${resumo} (aguardando aprovação)` : resumo,
       // Desfazer = estorno: lançamento com valor oposto, para o extrato continuar auditável.
       desfazer: pendente
         ? undefined
         : async () => {
-            const { error: e } = await inserirLancamento(supabase, {
-              crianca_id: criancaId,
-              lancado_por: perfil.id,
-              status: 'aprovado',
-              item_id: dados.item_id,
-              descricao: `Estorno: ${dados.descricao}`,
-              valor: -dados.valor,
-              observacao: 'Desfeito no app',
-              ocorrido_em: ocorrido,
-            });
+            let e: unknown = null;
+            for (const alvo of alvos) {
+              const r = await inserirLancamento(supabase, {
+                crianca_id: alvo,
+                lancado_por: perfil.id,
+                status: 'aprovado',
+                item_id: dados.item_id,
+                descricao: `Estorno: ${dados.descricao}`,
+                valor: -dados.valor,
+                observacao: 'Desfeito no app',
+                ocorrido_em: ocorrido,
+              });
+              if (r.error) e = r.error;
+            }
             mostrarAviso(e ? { texto: 'Erro ao desfazer.', erro: true } : { texto: 'Lançamento desfeito.' });
             carregarMovimento();
           },
@@ -195,9 +208,11 @@ export default function LancamentoPage() {
   }
 
   // Quantas vezes o item foi lançado hoje para a criança (estornos descontam).
+  const ehAlvo = (id: string) => criancaId === TODOS || id === criancaId;
+
   function vezesHoje(item: ItemRegra): number {
     const soma = hoje
-      .filter((l) => l.crianca_id === criancaId && l.item_id === item.id)
+      .filter((l) => (criancaId === TODOS ? l.crianca_id === criancas[0]?.id : l.crianca_id === criancaId) && l.item_id === item.id)
       .reduce((acc, l) => acc + Number(l.valor), 0);
     return Number(item.valor) ? Math.round(soma / Number(item.valor)) : 0;
   }
@@ -221,7 +236,7 @@ export default function LancamentoPage() {
   // Favoritos: os 6 itens mais usados pela criança nesta aba (últimos 60 dias).
   const usoPorItem = new Map<string, number>();
   uso60
-    .filter((l) => l.crianca_id === criancaId && l.item_id)
+    .filter((l) => ehAlvo(l.crianca_id) && l.item_id)
     .forEach((l) => usoPorItem.set(l.item_id!, (usoPorItem.get(l.item_id!) ?? 0) + 1));
   const favoritos = itens
     .filter((i) => i.categoria === aba && usoPorItem.has(i.id))
@@ -234,6 +249,9 @@ export default function LancamentoPage() {
     doMes
       .filter((l) => l.crianca_id === criancaId && l.status === 'aprovado')
       .reduce((acc, l) => acc + Number(l.valor), 0);
+  const saldoDe = (id: string) =>
+    valorMesada() +
+    doMes.filter((l) => l.crianca_id === id && l.status === 'aprovado').reduce((acc, l) => acc + Number(l.valor), 0);
   const somaHoje = hoje
     .filter((l) => l.crianca_id === criancaId && l.status === 'aprovado')
     .reduce((acc, l) => acc + Number(l.valor), 0);
@@ -285,7 +303,32 @@ export default function LancamentoPage() {
               {c.nome}
             </button>
           ))}
+          {souResponsavel && criancas.length > 1 && (
+            <button
+              onClick={() => setCriancaId(TODOS)}
+              className={`flex-1 rounded-xl py-3 font-semibold transition ${
+                criancaId === TODOS ? 'text-white shadow-lg' : 'bg-slate-800 text-slate-300'
+              }`}
+              style={criancaId === TODOS ? { backgroundColor: '#7c3aed' } : undefined}
+            >
+              {criancas.length === 2 ? 'Os dois' : 'Todos'}
+            </button>
+          )}
         </div>
+
+        {criancaId === TODOS && (
+          <div className="flex items-baseline justify-between gap-2 text-sm">
+            <span className="text-slate-400">Um toque lança para:</span>
+            <span className="flex gap-3">
+              {criancas.map((c) => (
+                <span key={c.id}>
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: corCrianca(c.nome) }} />
+                  {c.nome} <strong className={saldoDe(c.id) < 0 ? 'text-red-400' : ''}>{formatarReal(saldoDe(c.id))}</strong>
+                </span>
+              ))}
+            </span>
+          </div>
+        )}
 
         {criancaAtual && (
           <div className="flex items-baseline justify-between text-sm">
