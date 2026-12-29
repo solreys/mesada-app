@@ -7,6 +7,7 @@ import { AREAS, lerValor, mesAtual, nomeMes, pctCdi } from '@/lib/calculos';
 import { usePerfil } from '@/lib/usePerfil';
 import MetasConfig from '@/components/MetasConfig';
 import FamiliaConfig from '@/components/FamiliaConfig';
+import RevisaoCatalogo from '@/components/RevisaoCatalogo';
 
 // Punição sempre negativa, bônus sempre positivo.
 function normalizar(categoria: CategoriaItem, valor: number): number {
@@ -475,6 +476,8 @@ export default function ConfigPage() {
           </div>
         )}
       </section>
+
+      {editavel && <RevisaoCatalogo itens={itens} onMudou={carregar} />}
 
       {editavel && <FamiliaConfig />}
 

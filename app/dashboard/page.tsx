@@ -9,6 +9,7 @@ import GraficoEvolucao from '@/components/GraficoEvolucao';
 import RankingCard from '@/components/RankingCard';
 import PendentesLista from '@/components/PendentesLista';
 import MetasCard from '@/components/MetasCard';
+import MedalhasCard from '@/components/MedalhasCard';
 import ObjetivoCard from '@/components/ObjetivoCard';
 import CalendarioMes from '@/components/CalendarioMes';
 import { progresso } from '@/lib/metas';
@@ -264,6 +265,15 @@ export default function DashboardPage() {
         <MetasCard
           nome={criancaAtual.nome}
           lista={progresso(metas, lancamentos, new Map(itens.map((i) => [i.id, i])), criancaAtual.id, mes)}
+        />
+      )}
+
+      {criancaAtual && (
+        <MedalhasCard
+          key={criancaAtual.id}
+          criancaId={criancaAtual.id}
+          nome={criancaAtual.nome}
+          emJogo={ehMesAtual ? progresso(metas, lancamentos, new Map(itens.map((i) => [i.id, i])), criancaAtual.id, mes).length : 0}
         />
       )}
 

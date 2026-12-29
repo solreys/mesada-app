@@ -12,7 +12,7 @@ export default function MetasCard({ nome, lista, mesFechado }: { nome: string; l
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm uppercase tracking-wide text-slate-400">Metas do mês — {nome}</h3>
         <span className="text-xs text-emerald-400 whitespace-nowrap">
-          {mesFechado ? 'ganhou' : 'garantindo'} {formatarReal(ganho)}
+          {mesFechado ? 'ganhou' : 'garantindo'} {lista.filter((p) => p.ok).length}🏅{ganho > 0 ? ` + ${formatarReal(ganho)}` : ''}
         </span>
       </div>
       <ul className="space-y-3">
@@ -39,7 +39,7 @@ export default function MetasCard({ nome, lista, mesFechado }: { nome: string; l
                   {alvo.icone && <span className="mr-1">{alvo.icone}</span>}
                   {alvo.texto}
                   <span className="block text-xs text-slate-500">
-                    {textoRegra(meta)} → +{formatarReal(Number(meta.bonus))}
+                    {textoRegra(meta)} → 🏅{Number(meta.bonus) > 0 ? ` + ${formatarReal(Number(meta.bonus))}` : ''}
                   </span>
                 </span>
                 <span className={`text-xs whitespace-nowrap font-semibold ${estourou ? 'text-red-400' : ok ? 'text-emerald-400' : 'text-slate-300'}`}>

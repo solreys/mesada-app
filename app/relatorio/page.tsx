@@ -206,7 +206,7 @@ export default function RelatorioPage() {
               <ul className="text-sm space-y-0.5">
                 {r.metasLista.map((m) => (
                   <li key={m.texto} className={m.ok ? 'text-emerald-400' : 'text-slate-400'}>
-                    {m.ok ? '✓' : '✗'} {m.texto} — fez {m.feito}×{m.ok ? ` · +${formatarReal(m.bonus)}` : ''}
+                    {m.ok ? '🏅' : '✗'} {m.texto} — fez {m.feito}×{m.ok && m.bonus > 0 ? ` · +${formatarReal(m.bonus)}` : ''}
                   </li>
                 ))}
               </ul>
