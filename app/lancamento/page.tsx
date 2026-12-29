@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase';
 import type { Perfil, ItemRegra, Lancamento, CategoriaItem } from '@/lib/types';
-import { CORES_CRIANCA, SALDO_INICIAL_MES, formatarReal, intervaloMes, lerValor, mesAtual } from '@/lib/calculos';
+import { AREAS, SEM_AREA, corCrianca, valorMesada, formatarReal, intervaloMes, lerValor, mesAtual } from '@/lib/calculos';
 import { usePerfil } from '@/lib/usePerfil';
 import { bancoTemOcorrido, inserirLancamento } from '@/lib/compat';
 
@@ -50,6 +50,7 @@ export default function LancamentoPage() {
   const [criancaId, setCriancaId] = useState('');
   const [aba, setAba] = useState<CategoriaItem>('punicao');
   const [busca, setBusca] = useState('');
+  const [areaSel, setAreaSel] = useState<string | null>(null);
   const [piscando, setPiscando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [outroAberto, setOutroAberto] = useState(false);
@@ -203,9 +204,20 @@ export default function LancamentoPage() {
 
   const hoje = doMes.filter((l) => l.criado_em >= inicioDoDia());
   const termo = busca.trim().toLowerCase();
-  const itensFiltrados = itens.filter(
-    (i) => i.categoria === aba && (!termo || i.descricao.toLowerCase().includes(termo))
+  const daAba = itens.filter((i) => i.categoria === aba);
+  const itensFiltrados = daAba.filter(
+    (i) => (!termo || i.descricao.toLowerCase().includes(termo)) && (!areaSel || (i.area ?? SEM_AREA) === areaSel)
   );
+  // Botões agrupados por área, na ordem fixa das áreas; dentro de cada área, por valor e nome.
+  const areasDaAba = [...AREAS, SEM_AREA].filter((a) => daAba.some((i) => (i.area ?? SEM_AREA) === a));
+  const grupos = areasDaAba
+    .map((area) => ({
+      area,
+      itens: itensFiltrados
+        .filter((i) => (i.area ?? SEM_AREA) === area)
+        .sort((x, y) => Math.abs(Number(x.valor)) - Math.abs(Number(y.valor)) || x.descricao.localeCompare(y.descricao)),
+    }))
+    .filter((g) => g.itens.length > 0);
   // Favoritos: os 6 itens mais usados pela criança nesta aba (últimos 60 dias).
   const usoPorItem = new Map<string, number>();
   uso60
@@ -216,9 +228,9 @@ export default function LancamentoPage() {
     .sort((a, b) => usoPorItem.get(b.id)! - usoPorItem.get(a.id)!)
     .slice(0, 6);
   const criancaAtual = criancas.find((c) => c.id === criancaId);
-  // Mesma conta do painel: 120 + aprovados do mês (independe da virada).
+  // Mesma conta do painel: valor da mesada + aprovados do mês (independe da virada).
   const saldoAtual =
-    SALDO_INICIAL_MES +
+    valorMesada() +
     doMes
       .filter((l) => l.crianca_id === criancaId && l.status === 'aprovado')
       .reduce((acc, l) => acc + Number(l.valor), 0);
@@ -226,6 +238,35 @@ export default function LancamentoPage() {
     .filter((l) => l.crianca_id === criancaId && l.status === 'aprovado')
     .reduce((acc, l) => acc + Number(l.valor), 0);
   const valorOutro = Math.abs(lerValor(outro.valor)) || 0;
+
+  // Botão de item: ícone, nome (até 3 linhas) e valor, todos com o mesmo tamanho.
+  function botao(item: ItemRegra) {
+    const vezes = vezesHoje(item);
+    const negativo = Number(item.valor) < 0;
+    return (
+      <button
+        key={item.id}
+        onClick={() => tocar(item)}
+        disabled={!podeLancar}
+        className={`relative flex h-28 flex-col items-center justify-between rounded-xl border px-1.5 py-2 text-center transition active:scale-95 disabled:opacity-50 ${
+          piscando === item.id
+            ? negativo
+              ? 'bg-red-900/70 border-red-800'
+              : 'bg-emerald-900/70 border-emerald-800'
+            : 'bg-slate-900 border-slate-800 hover:bg-slate-800'
+        }`}
+      >
+        {vezes > 0 && (
+          <span className="absolute right-1 top-1 rounded-full bg-slate-700 px-1.5 text-[10px] text-slate-100">×{vezes}</span>
+        )}
+        <span className="text-2xl leading-none">{item.icone ?? (negativo ? '⚠️' : '⭐')}</span>
+        <span className="line-clamp-3 text-[11px] leading-tight text-slate-200">{item.descricao}</span>
+        <span className={`text-xs font-bold ${negativo ? 'text-red-400' : 'text-emerald-400'}`}>
+          {formatarReal(Number(item.valor))}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <main className="max-w-lg mx-auto px-4 pb-40">
@@ -239,7 +280,7 @@ export default function LancamentoPage() {
               className={`flex-1 rounded-xl py-3 font-semibold transition ${
                 criancaId === c.id ? 'text-white shadow-lg' : 'bg-slate-800 text-slate-300'
               }`}
-              style={criancaId === c.id ? { backgroundColor: CORES_CRIANCA[c.nome] ?? '#2563eb' } : undefined}
+              style={criancaId === c.id ? { backgroundColor: corCrianca(c.nome) } : undefined}
             >
               {c.nome}
             </button>
@@ -266,13 +307,13 @@ export default function LancamentoPage() {
 
         <div className="flex rounded-lg bg-slate-800 p-1">
           <button
-            onClick={() => setAba('punicao')}
+            onClick={() => { setAba('punicao'); setAreaSel(null); }}
             className={`flex-1 rounded-md py-2 text-sm font-semibold ${aba === 'punicao' ? 'bg-red-600' : 'text-slate-300'}`}
           >
             Punição
           </button>
           <button
-            onClick={() => setAba('bonus')}
+            onClick={() => { setAba('bonus'); setAreaSel(null); }}
             className={`flex-1 rounded-md py-2 text-sm font-semibold ${aba === 'bonus' ? 'bg-emerald-600' : 'text-slate-300'}`}
           >
             Bônus
@@ -285,6 +326,22 @@ export default function LancamentoPage() {
           placeholder="Buscar item…"
           className="w-full rounded-lg bg-slate-900 border border-slate-800 px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
         />
+
+        {areasDaAba.length > 1 && (
+          <div className="-mx-4 flex gap-1 overflow-x-auto px-4">
+            {[null, ...areasDaAba].map((a) => (
+              <button
+                key={a ?? 'todas'}
+                onClick={() => setAreaSel(a)}
+                className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
+                  areaSel === a ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                {a ?? 'Todas'}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {!carregando && !podeLancar && (
@@ -324,70 +381,22 @@ export default function LancamentoPage() {
         {quando !== 'agora' && ' O horário escolhido vale só para as análises; o saldo conta hoje.'}
       </p>
 
-      {!termo && favoritos.length > 0 && (
+      {!termo && !areaSel && favoritos.length > 0 && (
         <section className="mb-4">
-          <p className="mb-2 text-xs uppercase tracking-wide text-slate-400">Mais usados</p>
-          <div className="grid grid-cols-3 gap-2">
-            {favoritos.map((item) => {
-              const vezes = vezesHoje(item);
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => tocar(item)}
-                  disabled={!podeLancar}
-                  className={`relative flex flex-col items-center gap-1 rounded-xl px-2 py-3 text-center transition active:scale-95 disabled:opacity-50 ${
-                    piscando === item.id ? (item.valor < 0 ? 'bg-red-900/70' : 'bg-emerald-900/70') : 'bg-slate-900 hover:bg-slate-800'
-                  }`}
-                >
-                  {vezes > 0 && (
-                    <span className="absolute right-1 top-1 rounded-full bg-slate-700 px-1.5 text-[10px]">×{vezes}</span>
-                  )}
-                  <span className="text-2xl leading-none">{item.icone ?? (item.valor < 0 ? '⚠️' : '⭐')}</span>
-                  <span className="line-clamp-2 text-[11px] leading-tight text-slate-200">{item.descricao}</span>
-                  <span className={`text-xs font-semibold ${item.valor < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-                    {formatarReal(Number(item.valor))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 mb-2 text-xs uppercase tracking-wide text-slate-400">Todos</p>
+          <p className="mb-2 text-xs uppercase tracking-wide text-slate-400">⭐ Mais usados</p>
+          <div className="grid grid-cols-3 gap-2">{favoritos.map(botao)}</div>
         </section>
       )}
 
-      <div className="space-y-2">
-        {itensFiltrados.map((item) => {
-          const vezes = vezesHoje(item);
-          return (
-            <button
-              key={item.id}
-              onClick={() => tocar(item)}
-              disabled={!podeLancar}
-              className={`w-full text-left rounded-xl px-4 py-3 flex items-center gap-3 transition active:scale-[0.98] disabled:opacity-50 ${
-                piscando === item.id
-                  ? item.valor < 0
-                    ? 'bg-red-900/70'
-                    : 'bg-emerald-900/70'
-                  : 'bg-slate-900 hover:bg-slate-800'
-              }`}
-            >
-              <span className="w-7 text-center text-xl leading-none">{item.icone ?? ''}</span>
-              <span className="flex-1 text-sm leading-snug">{item.descricao}</span>
-              {vezes > 0 && (
-                <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-200 whitespace-nowrap">
-                  ×{vezes} hoje
-                </span>
-              )}
-              <span className={`font-semibold whitespace-nowrap ${item.valor < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-                {formatarReal(Number(item.valor))}
-              </span>
-            </button>
-          );
-        })}
-        {itensFiltrados.length === 0 && (
-          <p className="text-sm text-slate-500 py-2">Nenhum item encontrado. Use “Outro” abaixo.</p>
-        )}
-      </div>
+      {grupos.map((g) => (
+        <section key={g.area} className="mb-4">
+          <p className="mb-2 text-xs uppercase tracking-wide text-slate-400">{g.area}</p>
+          <div className="grid grid-cols-3 gap-2">{g.itens.map(botao)}</div>
+        </section>
+      ))}
+      {itensFiltrados.length === 0 && (
+        <p className="text-sm text-slate-500 py-2">Nenhum item encontrado. Use “Outro” abaixo.</p>
+      )}
 
       <section className="mt-4 rounded-xl border border-dashed border-slate-700 p-4 space-y-3">
         {!outroAberto ? (

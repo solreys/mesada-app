@@ -42,10 +42,11 @@ export default function MetasConfig({ itens, perfil }: { itens: ItemRegra[]; per
 
   async function adicionar() {
     const lim = Number(limite);
-    const b = lerValor(bonus);
+    // Bônus em R$ é opcional: vazio = só medalha.
+    const b = bonus.trim() ? lerValor(bonus) : 0;
     if (alvo === 'item' && !itemId) return setMsg({ texto: 'Escolha o item.', erro: true });
     if (!Number.isInteger(lim) || lim < 0) return setMsg({ texto: 'Limite precisa ser um número inteiro (0 ou mais).', erro: true });
-    if (isNaN(b) || b < 0) return setMsg({ texto: 'Informe o bônus em R$ (ex.: 5,00).', erro: true });
+    if (isNaN(b) || b < 0) return setMsg({ texto: 'Bônus inválido. Deixe vazio para valer só a medalha.', erro: true });
     const { error } = await supabaseBrowser()
       .from('metas')
       .insert({
@@ -79,7 +80,7 @@ export default function MetasConfig({ itens, perfil }: { itens: ItemRegra[]; per
     <section className="rounded-2xl bg-slate-900 p-4 border border-slate-800 space-y-3">
       <h3 className="text-sm uppercase tracking-wide text-slate-400">Metas do mês</h3>
       <p className="text-xs text-slate-500">
-        Valem todo mês. No fechamento, cada meta cumprida soma o bônus ao resultado do mês. Estorno desconta da contagem.
+        Valem todo mês. No fechamento, cada meta cumprida vira uma 🏅 medalha na coleção da criança e, se tiver bônus em R$, soma ao resultado do mês. Estorno desconta da contagem.
       </p>
 
       {metas.length === 0 && <p className="text-sm text-slate-500">Nenhuma meta ainda.</p>}
@@ -92,7 +93,7 @@ export default function MetasConfig({ itens, perfil }: { itens: ItemRegra[]; per
                 {a.icone && <span className="mr-1">{a.icone}</span>}
                 {a.texto}
                 <span className="block text-xs text-slate-400">
-                  {nomeCrianca(m.crianca_id)} · {textoRegra(m)} → <span className="text-emerald-400">+{formatarReal(Number(m.bonus))}</span>
+                  {nomeCrianca(m.crianca_id)} · {textoRegra(m)} → 🏅{Number(m.bonus) > 0 && <span className="text-emerald-400"> + {formatarReal(Number(m.bonus))}</span>}
                 </span>
               </div>
               <label className="flex items-center gap-1 text-[11px] text-slate-400">
@@ -186,7 +187,7 @@ export default function MetasConfig({ itens, perfil }: { itens: ItemRegra[]; per
             value={bonus}
             onChange={(e) => setBonus(e.target.value)}
             inputMode="decimal"
-            placeholder="R$ 5,00"
+            placeholder="R$ (opcional)"
             className="w-full min-w-0 rounded-lg bg-slate-800 px-2 py-2 outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
