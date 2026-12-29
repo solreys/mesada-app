@@ -83,7 +83,7 @@ export default function FechamentoPage() {
     const punicoes = aprovados.filter((l) => l.valor < 0).reduce((a, l) => a + Number(l.valor), 0);
     const metasCrianca = progresso(metas, lancs, new Map(itens.map((i) => [i.id, i])), c.id, mes);
     const bonusMetas = metasCrianca.filter((m) => m.ok).reduce((a, m) => a + Number(m.meta.bonus), 0);
-    const final = valorMesada() + bonus + punicoes + bonusMetas;
+    const final = valorMesada(mes) + bonus + punicoes + bonusMetas;
     const poupanca = Number(saldos[c.id]?.saldo_poupanca ?? 0);
     const rendimento =
       !rendimentoJaAplicado && taxaOk && poupanca > 0 ? Number((poupanca * (taxa / 100) * (pctCdi() / 100)).toFixed(2)) : 0;
@@ -180,7 +180,7 @@ export default function FechamentoPage() {
                       <span className={p.final < 0 ? 'text-red-400' : ''}>{formatarReal(p.final)}</span>
                     </div>
                     <p className="text-xs text-slate-400">
-                      {formatarReal(valorMesada())} · bônus {formatarReal(p.bonus)} · punições {formatarReal(p.punicoes)}
+                      {formatarReal(valorMesada(mes))} · bônus {formatarReal(p.bonus)} · punições {formatarReal(p.punicoes)}
                       {p.metasCrianca.length > 0 && ` · metas ${formatarReal(p.bonusMetas)}`}
                     </p>
                     {p.metasCrianca.length > 0 && (

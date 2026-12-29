@@ -24,3 +24,4 @@ Catálogo → Família: mostra a versão do banco e avisa se está desatualizada
 | Versão | Migration | O que trouxe |
 |---|---|---|
 | 1 | `20261112000000_familia.sql` | Configuração por família, primeiro acesso, login infantil dinâmico, cores por criança |
+| 2 | `20261229000000_valores_mesada.sql` | Valor da mesada por período (ex.: R$ 150 a partir de jan/2027) |

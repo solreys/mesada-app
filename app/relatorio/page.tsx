@@ -99,7 +99,7 @@ export default function RelatorioPage() {
           bonus: p.ok ? Number(p.meta.bonus) : 0,
         }));
     const bonusMetas = f ? Number(f.bonus_metas ?? 0) : metasLista.reduce((a, m) => a + m.bonus, 0);
-    const final = f ? Number(f.saldo_final) : valorMesada() + bonus + punicoes + bonusMetas;
+    const final = f ? Number(f.saldo_final) : valorMesada(mes) + bonus + punicoes + bonusMetas;
     return { c, f, bonus, punicoes, bonusMetas, final, topPun, topBon, melhoras, pioras, livres, metasLista };
   });
 
@@ -108,7 +108,7 @@ export default function RelatorioPage() {
       .map((r) => {
         const linhas = [
           `📄 ${nomeMes(mes)} — ${r.c.nome}`,
-          `Resultado: ${formatarReal(r.final)} (${formatarReal(valorMesada())} + bônus ${formatarReal(r.bonus)} + punições ${formatarReal(r.punicoes)}${r.bonusMetas ? ` + metas ${formatarReal(r.bonusMetas)}` : ''})`,
+          `Resultado: ${formatarReal(r.final)} (${formatarReal(valorMesada(mes))} + bônus ${formatarReal(r.bonus)} + punições ${formatarReal(r.punicoes)}${r.bonusMetas ? ` + metas ${formatarReal(r.bonusMetas)}` : ''})`,
           `Dias sem punição: ${r.livres.livres} de ${r.livres.total}`,
         ];
         if (r.topPun.length) linhas.push(`Mais punições: ${r.topPun.map((x) => `${x.nome} (${x.qtd}×)`).join(', ')}`);
@@ -174,7 +174,7 @@ export default function RelatorioPage() {
 
           <table className="w-full text-sm">
             <tbody className="divide-y divide-slate-800">
-              <tr><td className="py-1 text-slate-400">Mesada base</td><td className="py-1 text-right">{formatarReal(valorMesada())}</td></tr>
+              <tr><td className="py-1 text-slate-400">Mesada base</td><td className="py-1 text-right">{formatarReal(valorMesada(mes))}</td></tr>
               <tr><td className="py-1 text-slate-400">Bônus</td><td className="py-1 text-right text-emerald-400">{formatarReal(r.bonus)}</td></tr>
               <tr><td className="py-1 text-slate-400">Punições</td><td className="py-1 text-right text-red-400">{formatarReal(r.punicoes)}</td></tr>
               {r.metasLista.length > 0 && (

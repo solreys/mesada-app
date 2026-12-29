@@ -4,16 +4,18 @@ import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase';
 import type { Perfil } from '@/lib/types';
 import { formatarReal, lerValor } from '@/lib/calculos';
-import { PALETA_CORES, VERSAO_BANCO_APP, corCrianca, nomeApp, pctCdi, valorMesada, versaoBanco } from '@/lib/familia';
+import { PALETA_CORES, VERSAO_BANCO_APP, corCrianca, nomeApp, pctCdi, valorMesada, versaoBanco, vigenciasMesada } from '@/lib/familia';
+import { mesAtual, nomeMes, somarMes } from '@/lib/calculos';
 
 type Membro = Perfil & { cor?: string | null };
 
 // Configuração da família (só responsáveis): mesada, CDI, membros e versão do banco.
 export default function FamiliaConfig() {
   const [membros, setMembros] = useState<Membro[]>([]);
-  const [cfg, setCfg] = useState({ nome: '', valor: '', pct: '' });
+  const [cfg, setCfg] = useState({ nome: '', pct: '' });
   const [novo, setNovo] = useState({ email: '', nome: '', papel: 'crianca' as 'crianca' | 'responsavel', cor: PALETA_CORES[0] });
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const [aumento, setAumento] = useState({ valor: '', desde: somarMes(mesAtual(), 1) });
 
   async function carregar() {
     const supabase = supabaseBrowser();
@@ -27,7 +29,6 @@ export default function FamiliaConfig() {
     setNovo((n) => ({ ...n, cor: PALETA_CORES.find((c) => !usadas.has(c)) ?? PALETA_CORES[0] }));
     setCfg({
       nome: c.data?.nome ?? '',
-      valor: String(c.data?.valor_mesada ?? valorMesada()).replace('.', ','),
       pct: String(c.data?.pct_cdi ?? pctCdi()).replace('.', ','),
     });
   }
@@ -37,16 +38,33 @@ export default function FamiliaConfig() {
   }, []);
 
   async function salvarConfig() {
-    const valor = lerValor(cfg.valor);
     const pct = lerValor(cfg.pct);
-    if (isNaN(valor) || valor <= 0) return setMsg({ texto: 'Valor da mesada inválido.', erro: true });
     if (isNaN(pct) || pct < 0 || pct > 200) return setMsg({ texto: '% do CDI entre 0 e 200.', erro: true });
     const { error } = await supabaseBrowser()
       .from('familia_config')
-      .update({ nome: cfg.nome.trim() || null, valor_mesada: valor, pct_cdi: pct, atualizado_em: new Date().toISOString() })
+      .update({ nome: cfg.nome.trim() || null, pct_cdi: pct, atualizado_em: new Date().toISOString() })
       .eq('id', 1);
     if (error) return setMsg({ texto: 'Não foi possível salvar (o banco pode estar desatualizado).', erro: true });
     window.location.reload(); // o app relê a configuração
+  }
+
+  // Novo valor da mesada a partir de um mês (meses anteriores continuam com o valor antigo).
+  async function salvarAumento() {
+    const valor = lerValor(aumento.valor);
+    if (isNaN(valor) || valor <= 0) return setMsg({ texto: 'Informe o novo valor, ex.: 150,00', erro: true });
+    if (!/^\d{4}-\d{2}$/.test(aumento.desde)) return setMsg({ texto: 'Escolha o mês de início.', erro: true });
+    const { error } = await supabaseBrowser()
+      .from('valores_mesada')
+      .upsert({ vigente_desde: `${aumento.desde}-01`, valor }, { onConflict: 'vigente_desde' });
+    if (error) return setMsg({ texto: 'Não foi possível salvar (o banco pode estar desatualizado).', erro: true });
+    window.location.reload();
+  }
+
+  async function removerVigencia(desde: string) {
+    if (!window.confirm(`Remover o valor que começaria em ${nomeMes(desde)}?`)) return;
+    const { error } = await supabaseBrowser().from('valores_mesada').delete().eq('vigente_desde', `${desde}-01`);
+    if (error) return setMsg({ texto: 'Não foi possível remover.', erro: true });
+    window.location.reload();
   }
 
   async function mudarMembro(id: string, mudancas: Partial<Membro>) {
@@ -89,15 +107,6 @@ export default function FamiliaConfig() {
         />
         <div className="flex gap-2 text-sm">
           <label className="flex-1">
-            <span className="text-xs text-slate-400">Mesada por mês (R$)</span>
-            <input
-              value={cfg.valor}
-              onChange={(e) => setCfg({ ...cfg, valor: e.target.value })}
-              inputMode="decimal"
-              className="w-full rounded-lg bg-slate-800 px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </label>
-          <label className="flex-1">
             <span className="text-xs text-slate-400">Poupança rende (% do CDI)</span>
             <input
               value={cfg.pct}
@@ -111,8 +120,56 @@ export default function FamiliaConfig() {
           Salvar
         </button>
         <p className="text-[11px] text-slate-500">
-          Hoje: {formatarReal(valorMesada())} por mês, poupança a {pctCdi()}% do CDI. Mudanças valem para os próximos fechamentos.
+          Poupança a {pctCdi()}% do CDI. Mudança vale para os próximos fechamentos.
         </p>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-slate-400">Valor da mesada</p>
+        <ul className="divide-y divide-slate-800 text-sm">
+          {(vigenciasMesada().length ? vigenciasMesada() : [{ desde: '2000-01', valor: valorMesada() }]).map((v, i) => (
+            <li key={v.desde} className="flex items-center justify-between gap-2 py-1.5">
+              <span>
+                <strong>{formatarReal(v.valor)}</strong>
+                <span className="text-slate-400"> {i === 0 ? 'desde o início' : `a partir de ${nomeMes(v.desde)}`}</span>
+                {valorMesada() === v.valor && v.desde <= mesAtual() &&
+                  (vigenciasMesada().filter((x) => x.desde <= mesAtual()).slice(-1)[0]?.desde ?? '2000-01') === v.desde && (
+                    <span className="ml-1 rounded-full bg-emerald-900/60 px-2 text-[10px] text-emerald-100">atual</span>
+                  )}
+              </span>
+              {i > 0 && v.desde > mesAtual() && (
+                <button onClick={() => removerVigencia(v.desde)} className="text-xs text-slate-400 underline">
+                  remover
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-end gap-2 text-sm">
+          <label className="flex-1">
+            <span className="text-xs text-slate-400">Novo valor (R$)</span>
+            <input
+              value={aumento.valor}
+              onChange={(e) => setAumento({ ...aumento, valor: e.target.value })}
+              inputMode="decimal"
+              placeholder="150,00"
+              className="w-full rounded-lg bg-slate-800 px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </label>
+          <label className="flex-1">
+            <span className="text-xs text-slate-400">A partir de</span>
+            <input
+              type="month"
+              value={aumento.desde}
+              onChange={(e) => setAumento({ ...aumento, desde: e.target.value })}
+              className="w-full rounded-lg bg-slate-800 px-2 py-2 outline-none"
+            />
+          </label>
+        </div>
+        <button onClick={salvarAumento} className="w-full rounded-lg bg-slate-700 py-2 text-sm font-semibold text-white">
+          Programar novo valor
+        </button>
+        <p className="text-[11px] text-slate-500">Meses anteriores continuam com o valor antigo, inclusive no fechamento.</p>
       </div>
 
       <div>

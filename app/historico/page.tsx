@@ -106,7 +106,7 @@ export default function HistoricoPage() {
       const soma = doFiltro
         .filter((l) => l.crianca_id === c.id && mesDe(l.criado_em) === m)
         .reduce((a, l) => a + Number(l.valor), 0);
-      linha[c.nome] = Number((valorMesada() + soma).toFixed(2));
+      linha[c.nome] = Number((valorMesada(m) + soma).toFixed(2));
     });
     return linha;
   });
@@ -120,7 +120,7 @@ export default function HistoricoPage() {
       mes: m,
       bonus,
       punicoes,
-      resultado: valorMesada() * selecionadas.length + bonus + punicoes,
+      resultado: valorMesada(m) * selecionadas.length + bonus + punicoes,
       poupanca: fech.length === selecionadas.length && fech.length > 0
         ? fech.reduce((a, f) => a + Number(f.poupanca_depois), 0)
         : null,
